@@ -112,3 +112,8 @@
 - [x] Answer from the uploaded book with source citations while retaining existing answers.
 - [x] Resolve named, numbered or quoted verses and retrieve the existing written-Quran tafsir sources.
 - [x] Run targeted answer tests and read the platform compile result; no broad browser audit.
+
+## Current request — 2026-12-30 (sira summary)
+- [x] Add the owner's sira summary (six stages, 14 battles table, 12 companions) to the Illuminated Book bank as its own source, with direct questions answered in its own words.
+- [x] Understand more dialect wording (فتحوا، اتشهد، سرير، واحد) for these questions.
+- [ ] Still not understood: «اتهز» for «اهتز», «ادن» for «أذّن», and "عنده كام سنة" asked about the Prophet's age at death.

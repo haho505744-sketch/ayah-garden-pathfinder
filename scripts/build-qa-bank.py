@@ -10,6 +10,12 @@ The folder holds:
   books/kuwait.txt   part one of the Kuwaiti fiqh encyclopedia (machine-read prose, footnotes under a rule)
   books/history.txt  the history encyclopedia, tesseract pages separated by form feeds;
   books/history-digits.txt  another reading of it whose numbers came out better
+  books/sira.txt     the owner's summary of the Prophet's life: "المرحلة …" stages, "heading:" lines
+                     with their paragraphs, the battles table as "N | name | year | place | outcome | lesson"
+                     rows, and numbered companions ("N. name (title)"); the prepared copy is
+                     scripts/sources/sira.txt
+  books/sira-questions.txt  direct questions on that summary ("# chapter", "س: …", "ج: …"),
+                     answered in its own words (scripts/sources/sira-questions.txt)
 
 Prose books become passages under their headings, found by the heading and by the passage's
 telling words ("k" in the index). Quoted verses are replaced by the bundled Quran text.
@@ -44,6 +50,7 @@ SOURCES = [
     ("contest", "موسوعة المسابقات: عشرة آلاف سؤال وجواب"),
     ("kuwait", "الموسوعة الفقهية الكويتية — الجزء الأول (نص مقروء آليًا)"),
     ("history", "الموسوعة الميسرة في التاريخ الإسلامي — تقديم د. راغب السرجاني (نص مقروء آليًا، تُراجع أرقامه)"),
+    ("sira", "السيرة النبوية ومواقف الصحابة — ملخص مرتب بالمراحل"),
 ]
 items = []  # (source index, section, question, answer)
 
@@ -163,7 +170,7 @@ def parse_salman(path, source, part):
         elif question is not None: question += " " + line.strip()
     flush()
 
-PROSE = (5, 6)   # books of running text, cut into passages
+PROSE = (5, 6, 7)   # books of running text, cut into passages
 FIQH = [2, 3, 5]  # sources that give rulings
 PASSAGE = 1800
 PAGE = re.compile(r"^=====\s*صفحة\s*\d+\s*=====\s*$")
@@ -273,6 +280,36 @@ def parse_history(path, digits_path, source):
             paragraphs.append(text)
     passages(source, section, title, paragraphs)
 
+def parse_sira(path, source):
+    """Every heading keeps its own text whole, however short: a stage, an event, a battle row, a companion."""
+    section, title, paragraphs = "السيرة النبوية", "", []
+    def cut(new_title):
+        nonlocal title, paragraphs
+        if title and paragraphs: items.append((source, section, title, "\n\n".join(paragraphs)))
+        title, paragraphs = new_title, []
+    for line in open(path, encoding="utf-8-sig").read().replace("\r", "").split("\n"):
+        text = line.strip()
+        if not text or text == ".": continue
+        if text.count(" | ") == 5:
+            _, name, year, place, outcome, lesson = [cell.strip() for cell in text.split(" | ")]
+            cut("")
+            kind = "" if re.match("صلح|فتح", name) else "غزوة "
+            items.append((source, "جدول الغزوات والأحداث الكبرى", f"{kind}{name} — {year}",
+                          f"السنة: {year}\nالموقع: {place}\nالنتيجة: {outcome}\nأبرز الدروس: {lesson}"))
+        elif text.startswith("المرحلة"): cut(""); section = text
+        elif re.match(r"^\d+\.\s", text): cut(re.sub(r"^\d+\.\s*", "", text)); section = "مواقف الصحابة"
+        elif len(text) <= 90 and text.endswith(":"): cut(text.strip(" :"))
+        else: paragraphs.append(text)
+    cut("")
+    asked = os.path.join(os.path.dirname(path), "sira-questions.txt")
+    if not os.path.exists(asked): return
+    section, question = "أسئلة وأجوبة", ""
+    for line in open(asked, encoding="utf-8").read().split("\n"):
+        text = line.strip()
+        if text.startswith("#"): section = "أسئلة وأجوبة — " + text.strip("# ")
+        elif text.startswith("س:"): question = text[2:].strip()
+        elif text.startswith("ج:") and question: items.append((source, section, question, text[2:].strip())); question = ""
+
 def keywords(entries, most=40):
     """Index answer text too, including facts absent from the stored question."""
     import math
@@ -319,6 +356,10 @@ for name, parser, source in [("shamila", parse_numbered, 2), ("ten", parse_conte
     if os.path.exists(path): parser(path, source)
 if os.path.exists(f"{SRC}/books/history.txt"):
     parse_history(f"{SRC}/books/history.txt", None, 6)
+if os.path.exists(f"{SRC}/books/sira.txt"):
+    parse_sira(f"{SRC}/books/sira.txt", 7)
+elif os.path.exists("scripts/sources/sira.txt"):  # entries already in the bank are skipped below
+    parse_sira("scripts/sources/sira.txt", 7)
 
 # ---- one entry per question ----
 seen, unique = set(), []

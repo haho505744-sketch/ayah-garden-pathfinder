@@ -29,7 +29,7 @@ describe("question-and-answer bank", () => {
 
   it("does not answer about another event of the same name", () => {
     const found = matchBank("امتى حصلت غزوة بدر", bank.entries, 8).map((match) => match.entry.question);
-    expect(found).toContain("متى خرج النبي ﷺ من المدينة لغزوة بدر مع صحابته؟");
+    expect(found[0]).toBe("متى وقعت غزوة بدر الكبرى؟");
     expect(found).not.toContain("متى كانت غزوة بدر الثانية؟");
   });
 
@@ -85,5 +85,32 @@ describe("answering from the bank", () => {
     if (!result.ok) return;
     expect(result.answer).toContain("سورة الكليم");
     expect(result.references.some(ref => ref.label.includes("موسوعة المسابقات"))).toBe(true);
+  });
+});
+
+describe("the owner's sira summary", () => {
+  const SIRA = "السيرة النبوية ومواقف الصحابة";
+  const cases: [string, string][] = [
+    ["النبي اتولد امتى", "متى ولد النبي ﷺ؟"],
+    ["امتى حصلت غزوة بدر", "متى وقعت غزوة بدر الكبرى؟"],
+    ["مين صاحب فكرة حفر الخندق", "من صاحب فكرة حفر الخندق؟"],
+    ["مين اول واحد اسلم من الصبيان", "من أول من أسلم من الصبيان؟"],
+    ["فين ماتت ام النبي", "أين توفيت أم النبي ﷺ؟"],
+    ["مين اللي نام في سرير النبي ليلة الهجره", "من نام في فراش النبي ﷺ ليلة الهجرة؟"],
+    ["امتى فتحوا مكة", "متى كان فتح مكة؟"],
+    ["ايه اللي حصل في صلح الحديبية", "ماذا حدث في صلح الحديبية؟"],
+    ["كام واحد استشهد في غزوة احد", "كم عدد شهداء المسلمين في غزوة أحد؟"],
+  ];
+  it.each(cases)("answers «%s» from it", (asked, stored) => {
+    const match = best(asked);
+    expect(match?.entry.source).toContain(SIRA);
+    expect(match?.entry.question).toBe(stored);
+    expect(match?.direct).toBe(true);
+  });
+  it("keeps every stage, battle and companion of the summary", () => {
+    const own = bank.entries.filter((entry) => entry.source.includes(SIRA));
+    expect(own.filter((entry) => entry.section === "جدول الغزوات والأحداث الكبرى")).toHaveLength(14);
+    expect(own.filter((entry) => entry.section === "مواقف الصحابة")).toHaveLength(12);
+    expect(own.filter((entry) => entry.section.startsWith("المرحلة")).length).toBe(30);
   });
 });

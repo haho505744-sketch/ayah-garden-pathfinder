@@ -77,7 +77,7 @@ const OTHER_FORM = 0.85;
 /** Entries compared closely after the quick search. */
 const COMPARED = 250;
 /** Books of running text: their headings are not questions. */
-const PROSE = new Set([1, 5, 6]);
+const PROSE = new Set([1, 5, 6, 7]);
 
 type Posting = { ids: number[]; worth: number[] };
 type BankIndex = { words: Map<string, Posting>; roots: Map<string, Posting>; asked: (Meaning[] | undefined)[] };
@@ -201,7 +201,8 @@ export function matchBank(question: string, entries: BankEntry[], limit = 3, kin
     const extra = own.some(({ word }) => DECISIVE.has(word) && !words.has(word));
     // "غزوة بدر الثانية" is another event than "غزوة بدر": it is no answer, not even a related one.
     if (extra) continue;
-    const clash = !sameAim && !!aim && (!!other || aim === "why");
+    // "ماذا حدث في غزوة بدر؟" tells the story: it is not the answer to "when", "where" or "how many".
+    const clash = !sameAim && !!aim && (!!other || aim === "why" || /^ماذا /.test(entry.question));
     const score = forward * 0.6 + reverse * 0.4 + (sameAim ? 0.08 : clash ? -0.2 : 0);
     const direct = !clash && ((spoken >= 0.8 && reverse >= 0.5) || (spoken >= 0.6 && forward >= 0.68 && reverse >= 0.68));
     // A long fiqh question that mentions the words of a history question is not about it.
