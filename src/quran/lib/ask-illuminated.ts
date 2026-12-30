@@ -426,11 +426,30 @@ function directEventAnswer(question: string, sources: DirectSentence[], limit: n
   };
   const whole = (text: string, word: string) => new RegExp(`(?:^| )[وفبلك]?${word}(?= |$)`).test(text);
   const violence = /(?:^| )(?:[وفب]?طعنه|[وفب]?طعن|[وف]?قتل[\u0621-\u064A]*|قتلك|[وف]?ضرب|خنجر|اغت[\u0621-\u064A]*)/;
-  const needsCause = /(?:^| )(?:كيف|من|قاتل|قتل|مقتل|اغتيل|اغتيال)(?: |$)/.test(understood.search);
+  const killing = /(?:^| )(?:قاتل|قتل|مقتل|اغتيل|اغتيال|اغتال)(?: |$)/.test(understood.search);
+  const needsCause = killing || /(?:^| )(?:كيف|من)(?: |$)/.test(understood.search);
+  // "كيف مات الحجاج؟": he died in his bed, so the sentence telling of his death or illness answers.
+  const passing = /(?:^| )(?:[وف]?مات|[وف]?توفي|[وف]?هلك|وفاته|موته|مرضه?|علته|[وف]?مرض)(?= |$)/;
+  // Asked who killed him: only a sentence where he is the one struck names the killer.
+  const struck = new RegExp(`(?:^| )[وف]?(?:قتله|طعنه|ضربه|اغتاله|قتلك|(?:قتل|طعن|ضرب|اغتال|مقتل) ${firstName})(?= |$)`);
+  const asksKiller = killing && understood.focus === "who";
+  // A chapter named after his death ("ذكر موت الرشيد") speaks of him by any part of his name.
+  const longNames = subject.filter(w => w.length >= 3 && !/^(بن|ابن|ابو|ابي|ابا|عبد|الله|الدين)$/.test(w));
+  const deathOf = (label: string) => longNames.some(w => {
+    const found = new RegExp(`(?:^| )(?:وفاه|موت|مقتل|قتل|استشهاد|مصرع) (?:ال)?${w.replace(/^ال/, "")}(?: (?:بن|ابن) (\\S+))?(?= |$)`).exec(label);
+    // "وفاة عمر بن عبد العزيز" is not the death of "عمر بن الخطاب".
+    return !!found && (!found[1] || subject.includes(found[1]));
+  });
+  const verbs = "(?:[وف]?مات|[وف]?توفي|[وف]?هلك|[وف]?قتل|[وف]?طعن|[وف]?استشهد|وفاه|موت|مقتل)";
+  // Outside a chapter about him, the death told must be his own: its word stands next to his name.
+  const near = new RegExp(`(?:^| )${verbs} (?:\\S+ ){0,2}[وفبلك]?${firstName}(?= |$)|(?:^| )[وفبلك]?${firstName} (?:\\S+ ){0,5}${verbs}(?= |$)`);
+  // The one who struck him is named before the blow ("أبو لؤلؤة ... فضرب عمر") or right after it ("قتله ابن ملجم").
+  const agent = new RegExp(`(?:^| )(?:ابو|ابي|ابن|غلام|مولي|عبد) \\S+ .{0,160}(?:قتل|طعن|ضرب|اغتال) ${firstName}(?= |$)|(?:^| )[وف]?(?:قتله|طعنه|ضربه|اغتاله|قتلك) (?!يوم|في|سنه|ليله|عند|وهو|علي|الي|من|ثم|حتي)\\S{3,}`);
   const ranked: (DirectSentence & { score: number })[] = [];
   sources.forEach((source, order) => {
     const label = normalizeArabic(source.label ?? "");
-    const titled = namesTarget(label);
+    const titled = namesTarget(label) || deathOf(label);
+    const anyName = deathOf(label) ? new RegExp(`(?:^| )[وفبلك]?(?:${longNames.join("|")})(?= |$)`) : null;
     const paragraphs = source.text.replace(/\[\[[\s\S]*?\]\]/g, "").split(/\n+|(?<=[.؛])\s*/).filter(Boolean);
     paragraphs.forEach((paragraph, i) => {
       const norm = normalizeArabic(paragraph);
@@ -441,20 +460,22 @@ function directEventAnswer(question: string, sources: DirectSentence[], limit: n
       const addressed = titled && /يا امير المومنين قتلك /.test(norm);
       const named = addressed || namesTarget(norm) || (titled && firstMention !== null && !/(?:^| )(?:بن|ابن)$/.test(norm.slice(0, firstMention.index).trim()));
       const pronoun = titled && namesTarget(nearby) && /^(?:فطعنه|فقتله|فضربه|ثم طعنه)/.test(norm);
-      if (!named && !pronoun) return;
-      if (needsCause ? !violence.test(norm) : !violence.test(norm) && !hasAnswerCue(norm, "story")) return;
+      if (!named && !pronoun && !anyName?.test(norm)) return;
+      if (asksKiller && !agent.test(norm) && !pronoun) return;
+      if (!titled && !pronoun && !near.test(norm)) return;
+      if (killing ? !violence.test(norm) : needsCause ? !violence.test(norm) && !passing.test(norm) : !violence.test(norm) && !hasAnswerCue(norm, "story")) return;
       if (understood.focus === "when" && (!hasAnswerCue(norm, "when") || !/[0-9]|(?:ثلاث|اربع|خمس|ست|سبع|ثمان|تسع|عشر)/.test(norm))) return;
       // Never cut an unpunctuated history paragraph before its answer. Keep complete clauses.
       const clauses = paragraph.split(/(?<=[،])\s*/);
       let text = paragraph.trim();
       if (text.length > 1100) {
-        const at = clauses.findIndex(c => violence.test(normalizeArabic(c)) && whole(normalizeArabic(c), firstName));
+        const at = clauses.findIndex(c => (violence.test(normalizeArabic(c)) || (!killing && passing.test(normalizeArabic(c)))) && (whole(normalizeArabic(c), firstName) || !!anyName?.test(normalizeArabic(c))));
         if (at < 0) return;
         text = clauses.slice(Math.max(0, at - 1), at + 2).join(" ").trim();
         if (text.length > 1600) return;
       }
       if (pronoun) text = `${previous.trim()} ${text}`;
-      const killer = /(?:قتلك|قتله|قتل عمر|طعنه).{0,65}(?:ابو|ابي|غلام)|(?:ابو|ابي).{0,100}(?:ضرب عمر|طعن|قتل)/.test(norm);
+      const killer = /(?:قتلك|قتله|قتل عمر|طعنه).{0,65}(?:ابو|ابي|غلام)|(?:ابو|ابي).{0,100}(?:ضرب عمر|طعن|قتل)/.test(norm) || agent.test(norm);
       const report = paragraph.match(/(?:قتلك|قتله)\s+(?:أبو|أبي|ابو|ابي)[^.؛\n]+?(?=\s+(?:قال|فقال|يا)\s|[.؛\n]|$)/u)?.[0];
       if (report) ranked.push({ text: report.trim(), source: source.source, score: 10 - order * 0.02 });
       ranked.push({ text, source: source.source, score: (killer ? 5 : 2) + (violence.test(norm) ? 2 : 0) - text.length / 2000 - order * 0.02 });
@@ -824,7 +845,8 @@ export async function askIlluminated(question: string, language: AppLanguage = q
   const { kind } = understandQuestion(normalizeArabic(asked));
   const [fromBank, fromBooks] = await Promise.all([
     bank ? answerFromBank(asked, bank.entries, kind).catch(() => null) : null,
-    askReferences(asked, language),
+    // The books are searched in the standard wording of an everyday question ("مين اللي" as "من الذي").
+    askReferences(understandQuestion(normalizeArabic(asked)).search || asked, language),
   ]);
   if (!fromBank) return fromBooks.ok ? { ...fromBooks, answer: withNote(fromBooks.answer, note) } : fromBooks;
   const parts: string[] = [];

@@ -6,7 +6,7 @@
  */
 import { normalizeArabic, pickExcerpts, stem, type CorpusEntry } from "./ask-illuminated";
 import { hasAnswerCue, isSpokenWord, understandQuestion, type QuestionFocus, type QuestionKind } from "./illuminated-question";
-import { meaningOf, meaningsOf, readable, type Meaning } from "./question-words";
+import { meaningOf, meaningsOf, readable, type Meaning, isListedWord } from "./question-words";
 import { TOPICS } from "./illuminated-topics";
 
 /** `f`: the sources that give rulings. `k`: the telling words of each answer, so a fact is found even when no stored question asks for it. */
@@ -77,7 +77,7 @@ const OTHER_FORM = 0.85;
 /** Entries compared closely after the quick search. */
 const COMPARED = 250;
 /** Books of running text: their headings are not questions. */
-const PROSE = new Set([1, 5, 6, 7]);
+const PROSE = new Set([1, 5, 6]);
 
 type Posting = { ids: number[]; worth: number[] };
 type BankIndex = { words: Map<string, Posting>; roots: Map<string, Posting>; asked: (Meaning[] | undefined)[] };
@@ -262,7 +262,7 @@ export function correctSpelling(question: string, known: Pick<Bank, "vocabulary"
   return tokens.map((token, i) => {
     const word = plain[i] ?? "";
     if (word.length < 4 || word.includes(" ") || /[0-9]/.test(word)) return token;
-    const fine = (w: string) => known.vocabulary.has(w) || known.stems.has(stem(w)) || isSpokenWord(w) || isKnown(w);
+    const fine = (w: string) => known.vocabulary.has(w) || known.stems.has(stem(w)) || isSpokenWord(w) || isListedWord(w) || isKnown(w);
     if (fine(word)) return token;
     // Part of a name ("فلان بن فلان") is left as written.
     if (NAME_PARTS.has(plain[i - 2] ?? "") || NAME_PARTS.has(plain[i + 2] ?? "")) return token;

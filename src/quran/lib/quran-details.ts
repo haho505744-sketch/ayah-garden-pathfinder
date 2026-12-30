@@ -34,6 +34,8 @@ export function answerDetails(question: string, book: DetailsBook): IlluminatedA
   // Verse explanation belongs to the tafsir path, never to this summary book.
   if (/(تفسير|فسر|اشرح|معني|شرح)/.test(norm) && /(ايه|الايات|قوله|قول الله)/.test(norm)) return null;
   if (/(حكم|يجوز|حرام|حلال|وضوء|صلاه|صيام)/.test(norm) && !/(موضوع|محاور|قصص)/.test(norm)) return null;
+  // "الحجاج بن يوسف"، "مريم بنت عمران": a person's name, not the surah named after another.
+  if (/(?:^| )(?:بن|ابن|بنت)(?= )/.test(norm) && !/سوره/.test(norm)) return null;
   const surah = namedSurah(question);
   let chosen = surah ? book.chapters.filter(c => c.surah === surah) : [];
   if (!chosen.length) {
