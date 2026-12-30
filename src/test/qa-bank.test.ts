@@ -20,6 +20,19 @@ describe("question-and-answer bank", () => {
     expect(best("هو بخاخ الربو بيفطر الصايم ولا لا")?.entry.question).toContain("بخاخ الربو");
   });
 
+  it("finds the answer however the question is worded", () => {
+    expect(best("مين اخترع التليفون")?.entry.question).toBe("من مخترع التليفون؟");
+    expect(best("الجنة ليها كام باب")?.entry.question).toBe("كم عدد أبواب الجنة؟");
+    expect(best("السورة اللي بتعدل تلت القرآن")?.entry.question).toContain("تعدل ثلث القرآن");
+    expect(best("مين اللي قتل ناقة صالح")?.entry.question).toContain("قتل ناقة صالح");
+  });
+
+  it("does not answer about another event of the same name", () => {
+    const found = matchBank("امتى حصلت غزوة بدر", bank.entries, 8).map((match) => match.entry.question);
+    expect(found).toContain("متى خرج النبي ﷺ من المدينة لغزوة بدر مع صحابته؟");
+    expect(found).not.toContain("متى كانت غزوة بدر الثانية؟");
+  });
+
   it("does not answer a question the bank has nothing about", () => {
     expect(matchBank("كيف أصلح محرك الطائرة بالموجات فوق الصوتية", bank.entries)).toEqual([]);
   });

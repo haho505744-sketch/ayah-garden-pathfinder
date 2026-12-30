@@ -199,9 +199,11 @@ export function matchBank(question: string, entries: BankEntry[], limit = 3, kin
     const other = aimOf(entry.question);
     const sameAim = aim === other || (aim === "yesno" && (!!other || kind === "ruling"));
     const extra = own.some(({ word }) => DECISIVE.has(word) && !words.has(word));
+    // "غزوة بدر الثانية" is another event than "غزوة بدر": it is no answer, not even a related one.
+    if (extra) continue;
     const clash = !sameAim && !!aim && (!!other || aim === "why");
-    const score = forward * 0.6 + reverse * 0.4 + (sameAim ? 0.08 : clash ? -0.2 : 0) - (extra ? 0.2 : 0);
-    const direct = !clash && !extra && ((spoken >= 0.8 && reverse >= 0.5) || (spoken >= 0.6 && forward >= 0.68 && reverse >= 0.68));
+    const score = forward * 0.6 + reverse * 0.4 + (sameAim ? 0.08 : clash ? -0.2 : 0);
+    const direct = !clash && ((spoken >= 0.8 && reverse >= 0.5) || (spoken >= 0.6 && forward >= 0.68 && reverse >= 0.68));
     // A long fiqh question that mentions the words of a history question is not about it.
     const about = (reverse >= 0.45 && own.length >= 2) || (PROSE.has(entry.sourceIndex) && (spoken >= 0.4 || asked.length >= 3))
       || (spoken >= 0.95 && (asked.length >= 3 || own.length <= 6 || (!!aim && sameAim)))

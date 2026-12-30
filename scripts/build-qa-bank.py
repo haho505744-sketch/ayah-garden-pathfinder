@@ -20,7 +20,8 @@ a-<n>.json files hold the answers, so the app searches the small list and opens 
 import argparse, collections, glob, json, os, re, sys
 
 cli = argparse.ArgumentParser()
-cli.add_argument("folder")
+cli.add_argument("folder", nargs="?", default=".")
+cli.add_argument("--rekey", action="store_true")
 cli.add_argument("--existing-dir", default="public/data/qa")
 cli.add_argument("--output-dir", default="public/data/qa")
 args = cli.parse_args()
@@ -284,6 +285,18 @@ def keywords(entries, most=40):
         ranked = sorted((w for w in bag if spread[w] >= 1 and spread[w] < max(2, 0.08 * len(bags))), key=lambda w: -bag[w] * math.log(len(bags) / spread[w]))
         out.append(" ".join(ranked[:most]))
     return out
+
+# ---- "--rekey": only rebuild the telling words of every answer already in the bank ----
+if args.rekey:
+    built = json.load(open(os.path.join(OUT, "index.json"), encoding="utf-8"))
+    files = {}
+    def answer(chunk, at):
+        if chunk not in files: files[chunk] = json.load(open(os.path.join(OUT, f"a-{chunk}.json"), encoding="utf-8"))
+        return files[chunk][at]
+    built["k"] = keywords([(source, section, q, answer(chunk, at)) for q, (source, section, chunk, at) in zip(built["q"], built["m"])])
+    json.dump(built, open(os.path.join(OUT, "index.json"), "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
+    print(sum(1 for k in built["k"] if k), "answers indexed")
+    raise SystemExit
 
 # ---- preserve the existing bank first, then append owner uploads ----
 existing = os.path.join(args.existing_dir, "index.json")

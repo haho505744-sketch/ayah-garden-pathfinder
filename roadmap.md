@@ -1,9 +1,9 @@
 # Illuminated Book additions
 
 ## Current request — flexible question wording
-- [ ] Normalize dialect, phrasing and equivalent words consistently across sources.
-- [ ] Retrieve facts inside answers, not just matching stored questions, and verify their relevance.
-- [ ] Run focused regression tests and one preview question.
+- [x] Normalize dialect, phrasing and equivalent words consistently across sources.
+- [x] Retrieve facts inside answers (every answer indexed; rebuild with `python3 scripts/build-qa-bank.py --rekey`).
+- [x] Run focused regression tests and one preview question.
 
 - [ ] Merge the four uploaded books while retaining all existing answers.
 - [ ] Display the added sources and verify one answer from the new books.
