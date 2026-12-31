@@ -289,6 +289,21 @@ describe("Illuminated Book question-only answers", () => {
     expect(directAnswer("كيف مات عمر بن الخطاب؟", [{ ...source, text: "قتل خالد بن الوليد رجلا في المعركة." }])).toEqual([]);
     expect(directAnswer("من قتل عمر بن الخطاب؟", [{ ...source, text: "ومات عمر بن الخطاب بعد حياة طويلة." }])).toEqual([]);
   });
+  it("tells a person's own death from the killings he did, and reads a chapter named after his death", () => {
+    const told = { source: "history:tabari:0", label: "خبر قتل الحجاج أيوب بن القرية", text: "وفيها قتل الحجاج أيوب بن القرية وكان ممن كان مع ابن الأشعث." };
+    expect(directAnswer("كيف مات الحجاج بن يوسف؟", [told])).toEqual([]);
+    const died = { source: "history:kamil:0", label: "ذكر وفاة الحجاج بن يوسف", text: "فلم يمض غير قليل حتى توفي الحجاج وقرة بن شريك في شهر واحد." };
+    expect(directAnswer("كيف مات الحجاج بن يوسف؟", [told, died])[0]?.text).toContain("توفي الحجاج");
+    const rashid = { source: "history:kamil:1", label: "ذكر موت الرشيد", text: "وفي هذه السنة مات الرشيد أول جمادى الآخرة لثلاث خلون منه فسار إلى طوس فمات بها." };
+    expect(directAnswer("متى مات هارون الرشيد؟", [rashid])[0]?.text).toContain("جمادى الآخرة");
+    expect(directAnswer("متى مات هارون الرشيد؟", [{ ...rashid, label: "ذكر من توفي في خلافة الرشيد", text: "وفيها مات محمد بن الحسن صاحب الرشيد لثلاث خلون." }])).toEqual([]);
+  });
+  it("names the killer only from a sentence that tells who struck", () => {
+    const year = { source: "history:bidaya:0", label: "ثم دخلت سنة ثلاث وعشرين وفيها وفاة عمر بن الخطاب", text: "قال: بؤسا لعمر، كم قتل من أولاد المسلمين.\nقالوا: طعن عمر يوم الأربعاء لسبع بقين من ذي الحجة." };
+    expect(directAnswer("من قتل عمر بن الخطاب؟", [year])).toEqual([]);
+    const blow = { source: "history:tabari:1", label: "ذكر الخبر عن وفاه عمر", text: "ودخل أبو لؤلؤة في الناس في يده خنجر له رأسان فضرب عمر ست ضربات إحداهن تحت سرته وهي التي قتلته." };
+    expect(directAnswer("من قتل عمر بن الخطاب؟", [year, blow])[0]?.text).toContain("أبو لؤلؤة");
+  });
   it("does not confuse Umar with Amr or another named person", () => {
     expect(directAnswer("كيف مات عمر بن الخطاب؟", [{ source: "book", label: "وفاة عبد الله بن عمر بن الخطاب", text: "قتل عبد الله بن عمر بن الخطاب." }])).toEqual([]);
     expect(directAnswer("كيف مات عمر بن الخطاب؟", [{ source: "book", label: "مقتل عمر بن الخطاب", text: "وقتل عمرو بن العاص رجلا في الحرب." }])).toEqual([]);

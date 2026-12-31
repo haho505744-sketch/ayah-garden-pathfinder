@@ -179,12 +179,19 @@ export function matchBank(question: string, entries: BankEntry[], limit = 3, kin
   const decisive = asked.filter(({ word }) => DECISIVE.has(word));
   const words = new Set(asked.map(({ word }) => word));
   const roots = new Set(asked.map(({ root }) => root));
+  const sonsOf = (text: string) => Array.from(normalizeArabic(text).matchAll(/(?:^| )(\S{3,}) (?:بن|ابن|بنت) /g), (match) => (match[1] ?? "").replace(/^[وفبلك](?=.{3})/, ""));
+  const sons = sonsOf(readable(question));
   const found: (BankMatch & { score: number })[] = [];
   for (const [row, sum] of Array.from(scores).sort((a, b) => b[1] - a[1]).slice(0, COMPARED)) {
     const entry = entries[row];
     const forward = sum / total;
     if (!entry || forward < 0.55 || (held.get(row) ?? 0) < needed) continue;
     const own = index.asked[row] ??= meaningsOf(entry.question);
+    // "علي بن أبي طالب" asked about: an entry on "جعفر بن أبي طالب" shares only the father's name.
+    if (sons.length) {
+      const theirs = sonsOf(entry.question);
+      if (theirs.length && !theirs.some((name) => sons.includes(name)) && !sons.some((name) => normalizeArabic(entry.question).split(" ").includes(name))) continue;
+    }
     if (decisive.some(({ word }) => !own.some((meaning) => meaning.word === word))) continue;
     let ownTotal = 0;
     let shared = 0;

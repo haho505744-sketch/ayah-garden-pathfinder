@@ -36,7 +36,10 @@ export function answerDetails(question: string, book: DetailsBook): IlluminatedA
   if (/(حكم|يجوز|حرام|حلال|وضوء|صلاه|صيام)/.test(norm) && !/(موضوع|محاور|قصص)/.test(norm)) return null;
   // "الحجاج بن يوسف"، "مريم بنت عمران": a person's name, not the surah named after another.
   if (/(?:^| )(?:بن|ابن|بنت)(?= )/.test(norm) && !/سوره/.test(norm)) return null;
-  const surah = namedSurah(question);
+  // A bare name ("الرحمن"، "محمد"، "يوسف") is a surah only when the question is about a surah's facts or is the name alone.
+  const bare = !/(?:^| )(?:سوره|السوره|سور)(?= |$)/.test(norm) && norm.split(" ").length > 2
+    && !fields.some(([pattern]) => !/سبب/.test(pattern.source) && pattern.test(norm)) && !/(تفاصيل|نزلت|نزول|مكيه|مدنيه)/.test(norm);
+  const surah = bare ? undefined : namedSurah(question);
   let chosen = surah ? book.chapters.filter(c => c.surah === surah) : [];
   if (!chosen.length) {
     const entries = book.chapters.filter(c => !c.surah && c.id !== 'revelation-table').map(c => indexEntry({id: `details:${c.id}`, label: c.title, text: c.text}));

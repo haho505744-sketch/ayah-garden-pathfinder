@@ -107,6 +107,23 @@ describe("the owner's sira summary", () => {
     expect(match?.entry.question).toBe(stored);
     expect(match?.direct).toBe(true);
   });
+  it.each([
+    ["مين اللي اتهز لموته عرش الرحمن", "سعد بن معاذ"],
+    ["مين اللي ادن فوق الكعبة", "بلال بن رباح"],
+    ["الرسول مات وهو عنده كام سنة", "63"],
+  ])("understands «%s»", async (asked, told) => {
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+      const path = /data\/qa\/[\w-]+\.json$/.exec(String(input))?.[0];
+      if (!path) throw new Error("offline");
+      return new Response(readFileSync(`public/${path}`, "utf8"), { status: 200 });
+    }));
+    const result = await askIlluminated(asked);
+    vi.unstubAllGlobals();
+    expect(result.ok && result.answer).toContain(told);
+  });
+  it("does not answer about a namesake's son or brother", () => {
+    expect(matchBank("من قتل علي بن أبي طالب", bank.entries, 5).map((match) => match.entry.question).join(" ")).not.toContain("جعفر");
+  });
   it("keeps every stage, battle and companion of the summary", () => {
     const own = bank.entries.filter((entry) => entry.source.includes(SIRA));
     expect(own.filter((entry) => entry.section === "جدول الغزوات والأحداث الكبرى")).toHaveLength(14);

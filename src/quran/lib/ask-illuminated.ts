@@ -427,7 +427,7 @@ function directEventAnswer(question: string, sources: DirectSentence[], limit: n
   const whole = (text: string, word: string) => new RegExp(`(?:^| )[وفبلك]?${word}(?= |$)`).test(text);
   const violence = /(?:^| )(?:[وفب]?طعنه|[وفب]?طعن|[وف]?قتل[\u0621-\u064A]*|قتلك|[وف]?ضرب|خنجر|اغت[\u0621-\u064A]*)/;
   const killing = /(?:^| )(?:قاتل|قتل|مقتل|اغتيل|اغتيال|اغتال)(?: |$)/.test(understood.search);
-  const needsCause = killing || /(?:^| )(?:كيف|من)(?: |$)/.test(understood.search);
+  const needsCause = killing || /(?:^| )(?:كيف|من|ازاي|ازي|شلون|كيفاش)(?: |$)/.test(understood.search);
   // "كيف مات الحجاج؟": he died in his bed, so the sentence telling of his death or illness answers.
   const passing = /(?:^| )(?:[وف]?مات|[وف]?توفي|[وف]?هلك|وفاته|موته|مرضه?|علته|[وف]?مرض)(?= |$)/;
   // Asked who killed him: only a sentence where he is the one struck names the killer.
@@ -443,8 +443,10 @@ function directEventAnswer(question: string, sources: DirectSentence[], limit: n
   const verbs = "(?:[وف]?مات|[وف]?توفي|[وف]?هلك|[وف]?قتل|[وف]?طعن|[وف]?استشهد|وفاه|موت|مقتل)";
   // Outside a chapter about him, the death told must be his own: its word stands next to his name.
   const near = new RegExp(`(?:^| )${verbs} (?:\\S+ ){0,2}[وفبلك]?${firstName}(?= |$)|(?:^| )[وفبلك]?${firstName} (?:\\S+ ){0,5}${verbs}(?= |$)`);
+  // "كيف مات؟": his own passing, or his killing told of him ("قتل عثمان يوم ..."), never a killing he did ("قتل الحجاج أيوب").
+  const ownDeath = new RegExp(`(?:^| )(?:[وف]?مات|[وف]?توفي|[وف]?هلك|[وف]?استشهد|وفاه|موت|مقتل) (?:\\S+ ){0,2}[وفبلك]?${firstName}(?= |$)|(?:^| )[وفبلك]?${firstName} (?:\\S+ ){0,5}(?:[وف]?مات|[وف]?توفي|[وف]?هلك|[وف]?استشهد)(?= |$)|(?:^| )[وف]?قتل ${firstName}(?: (?:بن|ابن) \\S+)*(?:$| (?:يوم|في|سنه|ليله|رضي|وهو|عام|شهيدا|مظلوما|صبرا|ثم|[لب]\\S+)(?= |$))`);
   // The one who struck him is named before the blow ("أبو لؤلؤة ... فضرب عمر") or right after it ("قتله ابن ملجم").
-  const agent = new RegExp(`(?:^| )(?:ابو|ابي|ابن|غلام|مولي|عبد) \\S+ .{0,160}(?:قتل|طعن|ضرب|اغتال) ${firstName}(?= |$)|(?:^| )[وف]?(?:قتله|طعنه|ضربه|اغتاله|قتلك) (?!يوم|في|سنه|ليله|عند|وهو|علي|الي|من|ثم|حتي)\\S{3,}`);
+  const agent = new RegExp(`(?:^| )(?:ابو|ابي|ابن|غلام|مولي|عبد) \\S+ (?:(?! [وف]?قال | [وف]?لما | عن | حدثنا | حدثني ).){0,160}(?:قتل|طعن|ضرب|اغتال) ${firstName}(?= |$)|(?:^| )[وف]?(?:قتله|طعنه|ضربه|اغتاله|قتلك) (?!يوم|في|سنه|ليله|عند|وهو|علي|الي|من|ثم|حتي)\\S{3,}`);
   const ranked: (DirectSentence & { score: number })[] = [];
   sources.forEach((source, order) => {
     const label = normalizeArabic(source.label ?? "");
@@ -463,6 +465,7 @@ function directEventAnswer(question: string, sources: DirectSentence[], limit: n
       if (!named && !pronoun && !anyName?.test(norm)) return;
       if (asksKiller && !agent.test(norm) && !pronoun) return;
       if (!titled && !pronoun && !near.test(norm)) return;
+      if (!killing && needsCause && !pronoun && !ownDeath.test(norm) && !agent.test(norm)) return;
       if (killing ? !violence.test(norm) : needsCause ? !violence.test(norm) && !passing.test(norm) : !violence.test(norm) && !hasAnswerCue(norm, "story")) return;
       if (understood.focus === "when" && (!hasAnswerCue(norm, "when") || !/[0-9]|(?:ثلاث|اربع|خمس|ست|سبع|ثمان|تسع|عشر)/.test(norm))) return;
       // Never cut an unpunctuated history paragraph before its answer. Keep complete clauses.
